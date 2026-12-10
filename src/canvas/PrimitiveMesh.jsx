@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
-import { RoundedBox } from '@react-three/drei';
+import React, { useEffect, useMemo } from 'react';
 import EditableMesh from './EditableMesh';
-import { createAdvancedBeveledBox } from '../utils/geometryBuilder';
+import { useStore } from '../store/useStore';
+import { createBoxGeometry } from '../utils/geometryBuilder';
 import { getProceduralTextures } from '../utils/textureGenerator';
 
 export default function PrimitiveMesh({ object }) {
@@ -10,7 +10,11 @@ export default function PrimitiveMesh({ object }) {
   // Get procedural textures (cached singleton)
   const textures = useMemo(() => getProceduralTextures(), []);
 
-  const { parameters, primitiveType, materialParams } = object;
+  const { primitiveType, materialParams } = object;
+  const filletPreview = useStore(state => state.filletPreview?.objectId === object.id ? state.filletPreview : null);
+  const parameters = filletPreview?.parameters ?? object.parameters;
+  const boxGeometry = useMemo(() => primitiveType === 'box' ? createBoxGeometry(parameters) : null, [primitiveType, parameters]);
+  useEffect(() => () => boxGeometry?.dispose(), [boxGeometry]);
 
   // Fallback if migrating old objects
   const matParams = materialParams || {
@@ -21,23 +25,6 @@ export default function PrimitiveMesh({ object }) {
     transmission: 0.0,
     ior: 1.5,
   };
-
-  const safeEdgeRadii = parameters.edgeRadii || {};
-
-  const advancedGeom = React.useMemo(() => {
-    if (primitiveType !== 'box' || !parameters.advancedFillet) return null;
-    try {
-      return createAdvancedBeveledBox(
-        parameters.width || 1.2, 
-        parameters.height || 1.2, 
-        parameters.depth || 1.2, 
-        safeEdgeRadii
-      );
-    } catch (e) {
-      console.error("Advanced Geometry Error:", e);
-      return null;
-    }
-  }, [primitiveType, parameters.advancedFillet, parameters.width, parameters.height, parameters.depth, JSON.stringify(safeEdgeRadii)]);
 
   const renderMaterial = () => {
     if (isHole) {
@@ -78,47 +65,8 @@ export default function PrimitiveMesh({ object }) {
   };
 
   const renderGeometry = () => {
-    if (primitiveType === 'box') {
-      if (parameters.advancedFillet && advancedGeom) {
-        return (
-          <mesh geometry={advancedGeom} castShadow receiveShadow>
-            {renderMaterial()}
-          </mesh>
-        );
-      }
-
-      const w = parameters.width || 1.2;
-      const h = parameters.height || 1.2;
-      const d = parameters.depth || 1.2;
-      const maxRadius = Math.min(w, h, d) / 2;
-      const safeRadius = Math.max(0, Math.min(parameters.filletRadius ?? 0.1, maxRadius - 0.001));
-
-      if (safeRadius <= 0.005) {
-        return (
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[w, h, d]} />
-            {renderMaterial()}
-          </mesh>
-        );
-      }
-
-      return (
-        <RoundedBox
-          ref={(node) => {
-            if (node) {
-              node.castShadow = true;
-              node.receiveShadow = true;
-            }
-          }}
-          args={[w, h, d]}
-          radius={safeRadius}
-          smoothness={8}
-          castShadow
-          receiveShadow
-        >
-          {renderMaterial()}
-        </RoundedBox>
-      );
+    if (boxGeometry) {
+      return <mesh geometry={boxGeometry} castShadow receiveShadow>{renderMaterial()}</mesh>;
     }
     if (primitiveType === 'sphere') {
       return (
@@ -132,7 +80,7 @@ export default function PrimitiveMesh({ object }) {
       return (
         <mesh castShadow receiveShadow>
           <cylinderGeometry 
-            args={[parameters.radiusTop || 0.5, parameters.radiusBottom || 0.5, parameters.height || 1.4, 64]} 
+            args={[parameters.radiusTop ?? 0.5, parameters.radiusBottom ?? 0.5, parameters.height || 1.4, 64]}
           />
           {renderMaterial()}
         </mesh>

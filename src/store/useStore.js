@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { withFilletRadius } from '../utils/boxFillet.js';
+import { roundMeasure } from '../utils/precision.js';
 
 const recordHistory = (history, historyIndex, newObjects) => {
   const newHistory = history.slice(0, historyIndex + 1);
@@ -32,7 +34,10 @@ export const useStore = create((set, get) => ({
   },
   objects: {},
   selectedBounds: null,
+  contextAnchor: null,
   transformPreview: null,
+  filletSelection: null,
+  filletPreview: null,
   history: [{}],
   historyIndex: 0,
   clipboard: [],
@@ -80,6 +85,31 @@ export const useStore = create((set, get) => ({
 
   setSelectedBounds: (bounds) => set({ selectedBounds: bounds }),
   setTransformPreview: (preview) => set({ transformPreview: preview }),
+  openContext: (anchor = { x: window.innerWidth * 0.64, y: window.innerHeight * 0.38 }) => set({ contextAnchor: anchor }),
+  closeContext: () => set({ contextAnchor: null }),
+  selectFilletFeature: (objectId, feature, anchor) => set(state => ({
+    filletSelection: { objectId, feature },
+    contextAnchor: anchor ?? state.contextAnchor,
+  })),
+  previewFillet: (objectId, feature, radius) => set(state => {
+    const object = state.objects[objectId];
+    if (object?.primitiveType !== 'box') return {};
+    const parameters = withFilletRadius(object.parameters, feature, radius);
+    return { filletPreview: { objectId, parameters } };
+  }),
+  cancelFillet: objectId => set(state => state.filletPreview?.objectId === objectId ? { filletPreview: null } : {}),
+  applyFillet: (objectId, feature, radius) => set(state => {
+    const object = state.objects[objectId];
+    if (object?.primitiveType !== 'box') return {};
+    const parameters = withFilletRadius(object.parameters, feature, radius);
+    if (parameters === object.parameters) return { filletPreview: null };
+    const objects = { ...state.objects, [objectId]: { ...object, parameters } };
+    return {
+      objects,
+      filletPreview: null,
+      ...recordHistory(state.history, state.historyIndex, objects),
+    };
+  }),
 
   updateObjectTransform: (id, transform) => set((state) => {
     const object = state.objects[id];
@@ -137,9 +167,9 @@ export const useStore = create((set, get) => ({
     };
   }),
 
-  selectObject: (id, multi = false) => set((state) => {
+  selectObject: (id, multi = false, anchor) => set((state) => {
     if (!id) {
-      return { uiState: { ...state.uiState, selectedObjectIds: [] } };
+      return { contextAnchor: null, filletSelection: null, filletPreview: null, uiState: { ...state.uiState, selectedObjectIds: [] } };
     }
     let newSelection = [...state.uiState.selectedObjectIds];
     if (multi) {
@@ -151,10 +181,17 @@ export const useStore = create((set, get) => ({
     } else {
       newSelection = [id];
     }
-    return { uiState: { ...state.uiState, selectedObjectIds: newSelection } };
+    const keepFillet = !anchor && newSelection.length === 1 && newSelection[0] === state.filletSelection?.objectId;
+    return {
+      contextAnchor: newSelection.length ? anchor ?? state.contextAnchor : null,
+      filletSelection: keepFillet ? state.filletSelection : null,
+      filletPreview: keepFillet ? state.filletPreview : null,
+      uiState: { ...state.uiState, selectedObjectIds: newSelection },
+    };
   }),
 
   setActiveTool: (tool) => set((state) => ({
+    contextAnchor: tool === 'fillet' ? null : state.contextAnchor,
     uiState: {
       ...state.uiState,
       activeTool: tool
@@ -174,6 +211,9 @@ export const useStore = create((set, get) => ({
     const restoredObjects = JSON.parse(JSON.stringify(state.history[newIndex]));
     return {
       objects: restoredObjects,
+      contextAnchor: null,
+      filletSelection: null,
+      filletPreview: null,
       historyIndex: newIndex,
       uiState: { ...state.uiState, selectedObjectIds: [] }
     };
@@ -185,6 +225,9 @@ export const useStore = create((set, get) => ({
     const restoredObjects = JSON.parse(JSON.stringify(state.history[newIndex]));
     return {
       objects: restoredObjects,
+      contextAnchor: null,
+      filletSelection: null,
+      filletPreview: null,
       historyIndex: newIndex,
       uiState: { ...state.uiState, selectedObjectIds: [] }
     };
@@ -210,9 +253,9 @@ export const useStore = create((set, get) => ({
     state.clipboard.forEach(clipObj => {
       const newId = `${clipObj.primitiveType || clipObj.type || 'obj'}-${Math.random().toString(36).substr(2, 9)}`;
       const newPos = [
-        (clipObj.position?.[0] || 0) + 0.4,
+        roundMeasure((clipObj.position?.[0] || 0) + 0.4),
         (clipObj.position?.[1] || 0),
-        (clipObj.position?.[2] || 0) + 0.4
+        roundMeasure((clipObj.position?.[2] || 0) + 0.4)
       ];
       const pastedObj = {
         ...JSON.parse(JSON.stringify(clipObj)),
@@ -249,9 +292,9 @@ export const useStore = create((set, get) => ({
     selectedObjs.forEach(obj => {
       const newId = `${obj.primitiveType || obj.type || 'obj'}-${Math.random().toString(36).substr(2, 9)}`;
       const newPos = [
-        (obj.position?.[0] || 0) + 0.4,
+        roundMeasure((obj.position?.[0] || 0) + 0.4),
         (obj.position?.[1] || 0),
-        (obj.position?.[2] || 0) + 0.4
+        roundMeasure((obj.position?.[2] || 0) + 0.4)
       ];
       const dupObj = {
         ...JSON.parse(JSON.stringify(obj)),
@@ -283,10 +326,11 @@ export const useStore = create((set, get) => ({
     if (selectedObjs.length < 2) return {};
 
     const solids = selectedObjs.filter(o => o.booleanMode === "solid" || !o.booleanMode);
+    if (solids.length === 0) return {};
     const holes = selectedObjs.filter(o => o.booleanMode === "hole");
 
     const sortedObjs = [...solids, ...holes];
-    const primarySolid = solids.length > 0 ? solids[0] : selectedObjs[0];
+    const primarySolid = solids[0];
     const csgId = `csg-${Math.random().toString(36).substr(2, 9)}`;
 
     const newCsgObj = {

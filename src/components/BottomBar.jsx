@@ -1,46 +1,30 @@
 import React from 'react';
+import { Grid3X3, RotateCw } from 'lucide-react';
 import { useStore } from '../store/useStore';
 
 export default function BottomBar() {
-  const objects = useStore((state) => state.objects);
-  const activeTool = useStore((state) => state.uiState.activeTool);
-  const selectedObjectIds = useStore((state) => state.uiState.selectedObjectIds);
-
-  const objectList = Object.values(objects);
-  const totalObjects = objectList.length;
-  
-  const boxCount = objectList.filter(o => o.primitiveType === 'box').length;
-  const sphereCount = objectList.filter(o => o.primitiveType === 'sphere').length;
-  const cylinderCount = objectList.filter(o => o.primitiveType === 'cylinder').length;
-  const csgCount = objectList.filter(o => o.type === 'csg').length;
+  const count = useStore(state => Object.keys(state.objects).length);
+  const selected = useStore(state => state.uiState.selectedObjectIds.length);
+  const mode = useStore(state => state.uiState.activeTool);
+  const showGrid = useStore(state => state.presentationSettings.showGrid);
+  const orbit = useStore(state => state.presentationSettings.autoRotate);
+  const hint = mode !== 'fillet' && selected === 0 ? 'Click an object to select it · Drag the canvas to orbit' : {
+    translate: 'Drag an axis to move · Shift-click to add to selection',
+    rotate: 'Drag a ring to rotate · Shift-click to add to selection',
+    scale: 'Drag an axis handle to resize · Type a size for an exact fit',
+    fillet: 'Hover an edge or corner · Drag left or right to round it',
+  }[mode];
 
   return (
-    <div className="absolute bottom-6 left-6 flex flex-col gap-1 p-3 rounded-xl bg-workspace-panel/60 backdrop-blur-md border border-white/5 shadow-xl text-[10px] text-gray-400 font-mono select-none pointer-events-none">
-      <div className="flex gap-4">
-        <div>
-          <span className="text-gray-500 font-semibold uppercase">Objects:</span>{' '}
-          <span className="text-white font-bold">{totalObjects}</span>
-        </div>
-        <div>
-          <span className="text-gray-500 font-semibold uppercase">Active Tool:</span>{' '}
-          <span className="text-indigo-400 font-bold uppercase">{activeTool}</span>
-        </div>
+    <footer className="editor-status">
+      <span className="editor-status-count">{count} {count === 1 ? 'object' : 'objects'}{selected > 0 && ` · ${selected} selected`}</span>
+      <span className="editor-tool-hint">{hint}</span>
+      <div className="editor-view-controls">
+        <button className="editor-button editor-icon-button" aria-label="Toggle grid" title="Toggle grid" aria-pressed={showGrid}
+          onClick={() => useStore.getState().updatePresentationSettings({ showGrid: !showGrid })}><Grid3X3 size={15} /></button>
+        <button className="editor-button editor-icon-button" aria-label="Auto rotate" title="Auto rotate" aria-pressed={orbit}
+          onClick={() => useStore.getState().updatePresentationSettings({ autoRotate: !orbit })}><RotateCw size={15} /></button>
       </div>
-      
-      {totalObjects > 0 && (
-        <div className="flex gap-2.5 text-[9px] mt-1 text-gray-500 border-t border-white/5 pt-1">
-          {boxCount > 0 && <span>Cubes: {boxCount}</span>}
-          {sphereCount > 0 && <span>Spheres: {sphereCount}</span>}
-          {cylinderCount > 0 && <span>Cylinders: {cylinderCount}</span>}
-          {csgCount > 0 && <span>Groups: {csgCount}</span>}
-        </div>
-      )}
-
-      {selectedObjectIds.length > 0 && (
-        <div className="text-[9px] mt-0.5 text-gray-500 truncate max-w-[200px]">
-          Selected: <span className="text-white">{selectedObjectIds.length} object(s)</span>
-        </div>
-      )}
-    </div>
+    </footer>
   );
 }

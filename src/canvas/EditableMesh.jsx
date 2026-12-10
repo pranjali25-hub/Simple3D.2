@@ -1,12 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Html, Line, TransformControls } from '@react-three/drei';
-import { Box3, Vector3 } from 'three';
+import { Box3, MathUtils, Vector3 } from 'three';
 import { useThree } from '@react-three/fiber';
 import { useStore } from '../store/useStore';
+import { formatMeasure, MODEL_STEP, roundMeasure } from '../utils/precision';
 
 const axes = ['X', 'Y', 'Z'];
 const axisColors = ['#f87171', '#4ade80', '#60a5fa'];
-const formatMeasure = (value) => Number(value.toFixed(3)).toString();
 
 function RulerMark({ axis, start, end, label, offsetAxis, tickSize }) {
   const color = axisColors[axis];
@@ -36,7 +36,7 @@ function TransformRuler({ mode, position, rotation, scale, startPosition, bounds
       const lineStart = start;
       start = end;
       const delta = position[index] - startPosition[index];
-      if (Math.abs(delta) < 0.0005) return null;
+      if (roundMeasure(delta) === 0) return null;
       const change = formatMeasure(delta);
       return <RulerMark key={axis} axis={index} start={lineStart} end={end} label={`${axis} ${formatMeasure(position[index])} (Δ ${delta > 0 ? '+' : ''}${change})`} offsetAxis={(index + 1) % 3} tickSize={0.035} />;
     });
@@ -122,36 +122,46 @@ export default function EditableMesh({ object, geometryVersion, children }) {
   }, [gl, isPrimary, mode]);
 
   const readTransform = () => ({
-    position: mesh.position.toArray(),
+    position: mesh.position.toArray().map((value, axis) =>
+      mode === 'translate' && Math.abs(value - dragStart.current.position[axis]) > 1e-9 ? roundMeasure(value) : value
+    ),
     rotation: [mesh.rotation.x, mesh.rotation.y, mesh.rotation.z],
-    scale: mesh.scale.toArray(),
+    scale: mesh.scale.toArray().map((value, axis) => {
+      if (mode !== 'scale' || !bounds || Math.abs(value - dragStart.current.scale[axis]) < 1e-9) return value;
+      const extent = bounds.max[axis] - bounds.min[axis];
+      if (extent <= 0) return value;
+      const size = Math.max(MODEL_STEP, roundMeasure(Math.abs(value) * extent));
+      return (value < 0 ? -1 : 1) * size / extent;
+    }),
   });
 
   const startDrag = () => {
-    dragStart.current = mesh.position.toArray();
+    dragStart.current = { position: mesh.position.toArray(), scale: mesh.scale.toArray() };
   };
 
   const previewDrag = () => {
     if (!dragStart.current) return;
-    useStore.getState().setTransformPreview({ id: object.id, startPosition: dragStart.current, ...readTransform() });
+    useStore.getState().setTransformPreview({ id: object.id, startPosition: dragStart.current.position, ...readTransform() });
   };
 
   const finishDrag = () => {
     if (!dragStart.current) return;
+    const transform = readTransform();
     dragStart.current = null;
-    useStore.getState().updateObjectTransform(object.id, readTransform());
+    useStore.getState().updateObjectTransform(object.id, transform);
   };
 
   return (
     <>
-      <group ref={setMesh} position={position} rotation={rotation} scale={scale} onClick={event => {
+      <group ref={setMesh} position={position} rotation={rotation} scale={scale}
+        userData={{ editorId: object.id, booleanMode: object.booleanMode }} onClick={event => {
         event.stopPropagation();
-        useStore.getState().selectObject(object.id, event.shiftKey);
+        useStore.getState().selectObject(object.id, event.shiftKey, { x: event.clientX, y: event.clientY });
       }}>
         {children}
       </group>
-      {isPrimary && mesh && (
-        <TransformControls ref={controls} object={mesh} mode={mode} size={0.8}
+      {isPrimary && mesh && mode !== 'fillet' && (
+        <TransformControls ref={controls} object={mesh} mode={mode} size={0.8} rotationSnap={MathUtils.degToRad(MODEL_STEP)}
           onMouseDown={startDrag} onObjectChange={previewDrag} onMouseUp={finishDrag} />
       )}
       {isPrimary && (preview || mode === 'scale') && (

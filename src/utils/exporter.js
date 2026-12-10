@@ -1,12 +1,12 @@
-export function captureCanvas(gl) {
-  if (!gl) {
+export function captureCanvas(canvas) {
+  if (!canvas) {
     console.error("WebGL context not provided for capture");
     return;
   }
   
   try {
     // Extract canvas drawing buffer as a PNG image URL
-    const dataUrl = gl.domElement.toDataURL('image/png');
+    const dataUrl = canvas.toDataURL('image/png');
     
     // Create an anchor element to force download
     const link = document.createElement('a');

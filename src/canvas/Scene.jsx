@@ -5,9 +5,9 @@ import { useThree, useFrame } from '@react-three/fiber';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib';
 import * as THREE from 'three';
 import { useStore } from '../store/useStore';
-import { captureCanvas } from '../utils/exporter';
 import PrimitiveMesh from './PrimitiveMesh';
 import CSGMesh from './CSGMesh';
+import FilletHandles from './FilletHandles';
 import PathTracerOverlay from './PathTracerOverlay';
 
 // Initialize RectAreaLight uniforms for accurate rectangular specular highlights
@@ -187,14 +187,10 @@ export default function Scene() {
         position={[0, -0.75, 0]} 
         rotation={[-Math.PI / 2, 0, 0]} 
         receiveShadow
-        onClick={(e) => {
-          e.stopPropagation();
-          useStore.getState().selectObject(null);
-        }}
-        onPointerMissed={() => useStore.getState().selectObject(null)}
+        raycast={() => null}
       >
         <planeGeometry args={[100, 100]} />
-        <shadowMaterial transparent opacity={0.4} />
+        <shadowMaterial transparent opacity={0.4} depthWrite={false} />
       </mesh>
 
       {presentationSettings.showGrid && (
@@ -203,10 +199,10 @@ export default function Scene() {
           args={[30, 30]} 
           cellSize={0.5} 
           cellThickness={0.8} 
-          cellColor="#555555" 
+          cellColor="#a7b8c3"
           sectionSize={2.5} 
           sectionThickness={1.2} 
-          sectionColor="#888888" 
+          sectionColor="#7d95a2"
           fadeDistance={30}
           infiniteGrid
         />
@@ -230,6 +226,7 @@ export default function Scene() {
         }
         return null;
       })}
+      <FilletHandles />
 
       <OrbitControls 
         ref={orbitControlsRef} 

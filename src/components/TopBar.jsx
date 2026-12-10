@@ -1,120 +1,41 @@
 import React from 'react';
-import { Camera, Grid, RefreshCw, Layers, Undo2, Redo2, Sparkles } from 'lucide-react';
+import { Box, Camera, Clipboard, Redo2, SlidersHorizontal, Sun, Undo2 } from 'lucide-react';
 import { useStore } from '../store/useStore';
+import { captureCanvas } from '../utils/exporter';
+import RightToolbox from './RightToolbox';
 
-export default function TopBar() {
-  const presentationSettings = useStore((state) => state.presentationSettings);
-  const updatePresentationSettings = useStore((state) => state.updatePresentationSettings);
-  const triggerCaptureRender = useStore((state) => state.triggerCaptureRender);
-  const undo = useStore((state) => state.undo);
-  const redo = useStore((state) => state.redo);
-  const historyIndex = useStore((state) => state.historyIndex);
-  const history = useStore((state) => state.history);
+export default function TopBar({ panel, onPanelChange }) {
+  const canUndo = useStore(state => state.historyIndex > 0);
+  const canRedo = useStore(state => state.historyIndex < state.history.length - 1);
+  const canPaste = useStore(state => state.clipboard.length > 0);
 
-  const canUndo = historyIndex > 0;
-  const canRedo = historyIndex < history.length - 1;
-
+  const toggle = next => onPanelChange(panel === next ? null : next);
+  const action = key => useStore.getState()[key]();
 
   return (
-    <div className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 rounded-2xl bg-workspace-panel/80 backdrop-blur-md border border-white/5 shadow-2xl z-10 text-xs">
-      
-      {/* Undo / Redo Controls */}
-      <div className="flex items-center gap-1 border-r border-white/5 pr-3">
-        <button
-          onClick={undo}
-          disabled={!canUndo}
-          className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center ${
-            canUndo 
-              ? 'border-white/10 text-gray-200 hover:bg-workspace-hover active:scale-95' 
-              : 'border-transparent text-gray-600 cursor-not-allowed'
-          }`}
-          title="Undo (Ctrl+Z)"
-        >
-          <Undo2 size={15} />
+    <header className="editor-toolbar">
+      <div className="editor-brand">
+        <span className="editor-logo"><Box size={19} strokeWidth={1.8} /></span>
+        <h1>Simple 3D</h1>
+      </div>
+      <RightToolbox />
+      <div className="editor-toolbar-end">
+        <div className="editor-history" aria-label="History and clipboard">
+          <button className="editor-button editor-icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={() => action('undo')}><Undo2 size={16} /></button>
+          <button className="editor-button editor-icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={() => action('redo')}><Redo2 size={16} /></button>
+          <button className="editor-button editor-icon-button" aria-label="Paste" title="Paste" disabled={!canPaste} onClick={() => action('pasteClipboard')}><Clipboard size={16} /></button>
+        </div>
+        <button className="editor-button" aria-label="Studio" title="Studio" aria-pressed={panel === 'studio'} onClick={() => toggle('studio')}>
+          <Sun size={16} /><span>Studio</span>
         </button>
-        <button
-          onClick={redo}
-          disabled={!canRedo}
-          className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center ${
-            canRedo 
-              ? 'border-white/10 text-gray-200 hover:bg-workspace-hover active:scale-95' 
-              : 'border-transparent text-gray-600 cursor-not-allowed'
-          }`}
-          title="Redo (Ctrl+Y)"
-        >
-          <Redo2 size={15} />
+        <button className="editor-button" aria-label="Advanced" title="Advanced" aria-pressed={panel === 'advanced'} onClick={() => toggle('advanced')}>
+          <SlidersHorizontal size={16} /><span>Advanced</span>
+        </button>
+        <button className="editor-button editor-capture" aria-label="Capture" title="Capture PNG"
+          onClick={() => captureCanvas(document.querySelector('.editor-viewport canvas'))}>
+          <Camera size={16} /><span>Capture</span>
         </button>
       </div>
-
-      {/* Background Gradient Colors */}
-      <div className="flex items-center gap-3 border-r border-white/5 pr-3">
-        <div className="flex flex-col items-center">
-          <label className="text-[8px] text-gray-500 uppercase font-semibold mb-0.5">Bg Top</label>
-          <input
-            type="color"
-            value={presentationSettings.bgGradientTop || '#f8fafc'}
-            onChange={(e) => updatePresentationSettings({ bgGradientTop: e.target.value })}
-            className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
-            title="Background Top Color"
-          />
-        </div>
-        <div className="flex flex-col items-center">
-          <label className="text-[8px] text-gray-500 uppercase font-semibold mb-0.5">Bg Btm</label>
-          <input
-            type="color"
-            value={presentationSettings.bgGradientBottom || '#e2e8f0'}
-            onChange={(e) => updatePresentationSettings({ bgGradientBottom: e.target.value })}
-            className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
-            title="Background Bottom Color"
-          />
-        </div>
-      </div>
-
-      {/* Grid Toggle */}
-      <button
-        onClick={() => updatePresentationSettings({ showGrid: !presentationSettings.showGrid })}
-        className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center ${
-          presentationSettings.showGrid 
-            ? 'bg-workspace-accent/20 border-workspace-accent text-workspace-accent' 
-            : 'border-white/5 text-gray-400 hover:text-gray-200 hover:bg-workspace-hover'
-        }`}
-        title="Toggle Grid"
-      >
-        <Grid size={15} />
-      </button>
-
-      {/* Auto Rotate Toggle */}
-      <button
-        onClick={() => updatePresentationSettings({ autoRotate: !presentationSettings.autoRotate })}
-        className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center ${
-          presentationSettings.autoRotate 
-            ? 'bg-workspace-accent/20 border-workspace-accent text-workspace-accent' 
-            : 'border-white/5 text-gray-400 hover:text-gray-200 hover:bg-workspace-hover'
-        }`}
-        title="Auto Rotate View"
-      >
-        <RefreshCw size={15} className={presentationSettings.autoRotate ? 'animate-spin-slow' : ''} />
-      </button>
-
-      {/* Capture Screen Button */}
-      <button
-        onClick={() => {
-          const canvas = document.querySelector('canvas');
-          if (canvas) {
-            const dataUrl = canvas.toDataURL('image/png');
-            const link = document.createElement('a');
-            link.download = `Simple3D_Render_${Date.now()}.png`;
-            link.href = dataUrl;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-          }
-        }}
-        className="ml-2 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-workspace-accent text-white font-medium hover:bg-indigo-500 shadow-md shadow-indigo-600/20 active:scale-95 transition-all text-[11px]"
-      >
-        <Camera size={14} />
-        <span>Capture</span>
-      </button>
-    </div>
+    </header>
   );
 }
