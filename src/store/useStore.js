@@ -31,6 +31,8 @@ export const useStore = create((set, get) => ({
     activeTool: "translate" 
   },
   objects: {},
+  selectedBounds: null,
+  transformPreview: null,
   history: [{}],
   historyIndex: 0,
   clipboard: [],
@@ -76,8 +78,15 @@ export const useStore = create((set, get) => ({
     };
   }),
 
+  setSelectedBounds: (bounds) => set({ selectedBounds: bounds }),
+  setTransformPreview: (preview) => set({ transformPreview: preview }),
+
   updateObjectTransform: (id, transform) => set((state) => {
-    if (!state.objects[id]) return {};
+    const object = state.objects[id];
+    const clearPreview = state.transformPreview?.id === id ? { transformPreview: null } : {};
+    if (!object || Object.entries(transform).every(([key, value]) =>
+      value.every((coordinate, index) => coordinate === object[key]?.[index])
+    )) return clearPreview;
     const newObjects = {
       ...state.objects,
       [id]: {
@@ -88,6 +97,7 @@ export const useStore = create((set, get) => ({
     const hist = recordHistory(state.history, state.historyIndex, newObjects);
     return {
       objects: newObjects,
+      ...clearPreview,
       ...hist
     };
   }),

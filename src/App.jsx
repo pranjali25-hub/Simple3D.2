@@ -7,6 +7,10 @@ import BottomBar from './components/BottomBar';
 import { useStore } from './store/useStore';
 
 export default function App() {
+  const showHelp = useStore(state => !state.transformPreview && (
+    state.uiState.activeTool !== 'scale' || state.uiState.selectedObjectIds.length === 0
+  ));
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Ignore hotkeys if typing inside input / textarea / select elements
@@ -17,6 +21,11 @@ export default function App() {
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const ctrlKey = isMac ? e.metaKey : e.ctrlKey;
+
+      if (e.key === 'Enter' && useStore.getState().uiState.selectedObjectIds.length > 0) {
+        useStore.getState().selectObject(null);
+        return;
+      }
 
       // Undo: Ctrl + Z
       if (ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey) {
@@ -79,7 +88,7 @@ export default function App() {
       <BottomBar />
 
       {/* Floating Instructions/Help overlay */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 p-4 rounded-xl bg-workspace-panel/80 backdrop-blur-md border border-white/5 pointer-events-none max-w-md w-full shadow-xl z-0 text-center">
+      <div hidden={!showHelp} className="absolute bottom-6 left-1/2 -translate-x-1/2 p-4 rounded-xl bg-workspace-panel/80 backdrop-blur-md border border-white/5 pointer-events-none max-w-md w-full shadow-xl z-0 text-center">
         <h1 className="text-xs font-semibold text-white tracking-wide">3D Product Concepting Tool</h1>
         <p className="text-[9px] text-gray-400 font-mono tracking-wider uppercase mt-0.5">Advanced PBR Rendering & Boolean CSG</p>
         
@@ -89,7 +98,7 @@ export default function App() {
             <span className="text-white font-medium">Ctrl+Z / Y</span>: Undo/Redo | 
             <span className="text-white font-medium">Ctrl+C / V</span>: Copy/Paste | 
             <span className="text-white font-medium">Ctrl+D</span>: Duplicate | 
-            <span className="text-white font-medium">ENTER</span>: Stamp Pos
+            <span className="text-white font-medium">ENTER</span>: Deselect
           </div>
         </div>
       </div>

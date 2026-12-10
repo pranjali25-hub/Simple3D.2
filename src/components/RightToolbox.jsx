@@ -66,9 +66,9 @@ export default function RightToolbox() {
   };
 
   return (
-    <div className="absolute right-6 top-1/2 -translate-y-1/2 flex flex-col gap-4 z-10">
+    <div className="absolute right-6 top-1/2 z-10 flex max-h-[calc(100dvh-2rem)] -translate-y-1/2 flex-col gap-4 max-[800px]:gap-2 [@media(max-height:900px)]:overflow-y-auto [@media(max-height:900px)]:scroll-pt-52">
       {/* Transform Tools Group */}
-      <div className="flex flex-col gap-2 p-2 rounded-2xl bg-workspace-panel/80 backdrop-blur-md border border-white/5 shadow-2xl">
+      <div className="sticky top-0 z-10 flex flex-col gap-2 p-2 rounded-2xl bg-workspace-panel/95 backdrop-blur-md border border-white/5 shadow-2xl">
         <div className="text-[9px] font-semibold text-gray-500 uppercase tracking-widest text-center mb-1 select-none">Tool</div>
         {tools.map((t) => {
           const Icon = t.icon;

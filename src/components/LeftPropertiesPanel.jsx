@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Minus, Square, Circle as CircleIcon } from 'lucide-react';
 import { useStore } from '../store/useStore';
+import TransformFields from './TransformFields';
 
 export default function LeftPropertiesPanel() {
   const [minimized, setMinimized] = useState(false);
@@ -136,6 +137,8 @@ export default function LeftPropertiesPanel() {
 
       <hr className="border-white/5" />
 
+      <TransformFields key={selectedObjectId} object={selectedObject} />
+
       {/* Ungroup CSG Option */}
       {selectedObject.type === 'csg' && (
         <div>
@@ -212,7 +215,7 @@ export default function LeftPropertiesPanel() {
 
       {/* Dimensions */}
       <div className="flex flex-col gap-3">
-        <h3 className="font-semibold text-white uppercase tracking-wider text-[10px] text-gray-400">Dimensions</h3>
+        <h3 className="font-semibold text-white uppercase tracking-wider text-[10px] text-gray-400">Shape Parameters</h3>
         
         {selectedObject.primitiveType === 'box' && (
           <div className="space-y-3">

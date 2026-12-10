@@ -1,9 +1,7 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import * as THREE from 'three';
 import { Evaluator, Brush, SUBTRACTION, ADDITION } from 'three-bvh-csg';
-import { useStore } from '../store/useStore';
-
-import { TransformControls } from '@react-three/drei';
+import EditableMesh from './EditableMesh';
 import { createAdvancedBeveledBox } from '../utils/geometryBuilder';
 
 const MATERIAL_PRESETS = {
@@ -104,19 +102,6 @@ function evaluateCSGGeometry(children) {
 }
 
 export default function CSGMesh({ object }) {
-  const [mesh, setMesh] = React.useState(null);
-  const selectObject = useStore((state) => state.selectObject);
-  const selectedObjectIds = useStore((state) => state.uiState.selectedObjectIds);
-  const activeTool = useStore((state) => state.uiState.activeTool);
-
-  const isSelected = selectedObjectIds.includes(object.id);
-  const isPrimarySelection = selectedObjectIds[selectedObjectIds.length - 1] === object.id;
-
-  const handleClick = (e) => {
-    e.stopPropagation();
-    selectObject(object.id, e.shiftKey);
-  };
-
   const geometry = React.useMemo(() => {
     return evaluateCSGGeometry(object.children);
   }, [JSON.stringify(object.children)]);
@@ -147,60 +132,11 @@ export default function CSGMesh({ object }) {
     />
   );
 
-  const updateObjectTransform = useStore((state) => state.updateObjectTransform);
-
-  const handleTransformChange = React.useCallback(() => {
-    if (mesh) {
-      const p = mesh.position;
-      const r = mesh.rotation;
-      const s = mesh.scale;
-      updateObjectTransform(object.id, {
-        position: [p.x, p.y, p.z],
-        rotation: [r.x, r.y, r.z],
-        scale: [s.x, s.y, s.z],
-      });
-    }
-  }, [mesh, object.id, updateObjectTransform]);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Enter' && isPrimarySelection) {
-        useStore.getState().selectObject(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPrimarySelection]);
-
-  if (isPrimarySelection) {
-    return (
-      <>
-        {mesh && (
-          <TransformControls
-            object={mesh}
-            mode={activeTool}
-            size={0.8}
-            onObjectChange={handleTransformChange}
-          />
-        )}
-        <group ref={setMesh} position={object.position} rotation={object.rotation} scale={object.scale}>
-          <group onClick={handleClick}>
-            <mesh geometry={geometry} castShadow receiveShadow>
-              {renderMaterial()}
-            </mesh>
-          </group>
-        </group>
-      </>
-    );
-  }
-
   return (
-    <group ref={setMesh} position={object.position} rotation={object.rotation} scale={object.scale}>
-      <group onClick={handleClick}>
-        <mesh geometry={geometry} castShadow receiveShadow>
-          {renderMaterial()}
-        </mesh>
-      </group>
-    </group>
+    <EditableMesh object={object} geometryVersion={geometry}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        {renderMaterial()}
+      </mesh>
+    </EditableMesh>
   );
 }

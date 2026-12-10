@@ -1,27 +1,16 @@
-import React, { useRef, useMemo } from 'react';
-import { RoundedBox, TransformControls } from '@react-three/drei';
-import { useStore } from '../store/useStore';
+import React, { useMemo } from 'react';
+import { RoundedBox } from '@react-three/drei';
+import EditableMesh from './EditableMesh';
 import { createAdvancedBeveledBox } from '../utils/geometryBuilder';
 import { getProceduralTextures } from '../utils/textureGenerator';
 
 export default function PrimitiveMesh({ object }) {
-  const [mesh, setMesh] = React.useState(null);
-  const selectObject = useStore((state) => state.selectObject);
-  const selectedObjectIds = useStore((state) => state.uiState.selectedObjectIds);
-  const activeTool = useStore((state) => state.uiState.activeTool);
-
-  const isSelected = selectedObjectIds.includes(object.id);
   const isHole = object.booleanMode === 'hole';
 
   // Get procedural textures (cached singleton)
   const textures = useMemo(() => getProceduralTextures(), []);
 
-  const handleClick = (e) => {
-    e.stopPropagation();
-    selectObject(object.id, e.shiftKey);
-  };
-
-  const { position, rotation, scale, parameters, primitiveType, materialParams } = object;
+  const { parameters, primitiveType, materialParams } = object;
 
   // Fallback if migrating old objects
   const matParams = materialParams || {
@@ -182,59 +171,9 @@ export default function PrimitiveMesh({ object }) {
     return null;
   };
 
-  const updateObjectTransform = useStore((state) => state.updateObjectTransform);
-
-  const isPrimarySelection = selectedObjectIds[selectedObjectIds.length - 1] === object.id;
-
-  const handleTransformChange = React.useCallback(() => {
-    if (mesh) {
-      const p = mesh.position;
-      const r = mesh.rotation;
-      const s = mesh.scale;
-      updateObjectTransform(object.id, {
-        position: [p.x, p.y, p.z],
-        rotation: [r.x, r.y, r.z],
-        scale: [s.x, s.y, s.z],
-      });
-    }
-  }, [mesh, object.id, updateObjectTransform]);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Enter' && isPrimarySelection) {
-        useStore.getState().selectObject(null);
-      }
-    };
-    
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPrimarySelection]);
-
-  if (isPrimarySelection) {
-    return (
-      <>
-        {mesh && (
-          <TransformControls
-            object={mesh}
-            mode={activeTool}
-            size={0.8}
-            onObjectChange={handleTransformChange}
-          />
-        )}
-        <group ref={setMesh} position={position} rotation={rotation} scale={scale}>
-          <group onClick={handleClick}>
-            {renderGeometry()}
-          </group>
-        </group>
-      </>
-    );
-  }
-
   return (
-    <group ref={setMesh} position={position} rotation={rotation} scale={scale}>
-      <group onClick={handleClick}>
-        {renderGeometry()}
-      </group>
-    </group>
+    <EditableMesh object={object} geometryVersion={parameters}>
+      {renderGeometry()}
+    </EditableMesh>
   );
 }
