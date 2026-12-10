@@ -1,7 +1,7 @@
-import React, { useRef, useEffect, useMemo } from 'react';
-import { OrbitControls, Grid, Environment, Lightformer, ContactShadows, Backdrop } from '@react-three/drei';
+import React, { useRef, useEffect, useLayoutEffect } from 'react';
+import { OrbitControls, Grid, Environment, Lightformer, ContactShadows } from '@react-three/drei';
 import { EffectComposer, SSAO, Bloom, BrightnessContrast, HueSaturation } from '@react-three/postprocessing';
-import { useThree, useFrame } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib';
 import * as THREE from 'three';
 import { useStore } from '../store/useStore';
@@ -9,6 +9,7 @@ import PrimitiveMesh from './PrimitiveMesh';
 import CSGMesh from './CSGMesh';
 import FilletHandles from './FilletHandles';
 import PathTracerOverlay from './PathTracerOverlay';
+import { DEFAULT_PROJECT_VIEW } from '../utils/projectFile';
 
 // Initialize RectAreaLight uniforms for accurate rectangular specular highlights
 RectAreaLightUniformsLib.init();
@@ -114,11 +115,40 @@ function BackgroundGradient({ topColor, bottomColor }) {
 export default function Scene() {
   const objects = useStore((state) => state.objects);
   const presentationSettings = useStore((state) => state.presentationSettings);
+  const projectRevision = useStore(state => state.projectRevision);
+  const importedView = useStore(state => state.importedProjectView);
   const orbitControlsRef = useRef();
 
   const { studioRig, exposure, contrast, saturation, bgGradientTop, bgGradientBottom } = presentationSettings;
 
-  const { gl } = useThree();
+  const camera = useThree(state => state.camera);
+
+  useLayoutEffect(() => {
+    const controls = orbitControlsRef.current;
+    if (!controls) return;
+    if (importedView) {
+      camera.position.fromArray(importedView.position);
+      camera.zoom = importedView.zoom;
+      camera.updateProjectionMatrix();
+      controls.target.fromArray(importedView.target);
+      const autoRotate = controls.autoRotate;
+      controls.autoRotate = false;
+      controls.update();
+      controls.autoRotate = autoRotate;
+      controls.saveState();
+    }
+
+    const readView = () => ({
+      position: camera.position.toArray(),
+      target: controls.target.toArray(),
+      zoom: camera.zoom,
+    });
+    const store = useStore.getState();
+    store.setProjectViewReader(readView);
+    return () => {
+      if (useStore.getState().readProjectView === readView) store.setProjectViewReader(() => DEFAULT_PROJECT_VIEW);
+    };
+  }, [camera, importedView, projectRevision]);
 
   // Forcefully unlock camera controls when nothing is selected
   const selectedObjectIds = useStore((state) => state.uiState.selectedObjectIds);
@@ -229,6 +259,7 @@ export default function Scene() {
       <FilletHandles />
 
       <OrbitControls 
+        key={projectRevision}
         ref={orbitControlsRef} 
         makeDefault 
         autoRotate={presentationSettings.autoRotate}
@@ -242,7 +273,7 @@ export default function Scene() {
 
       {/* Post Processing Stack */}
       {!presentationSettings.pathTracing && (
-        <EffectComposer disableNormalPass={false}>
+        <EffectComposer enableNormalPass>
           {/* Contact-shadow strength SSAO */}
           <SSAO 
             samples={21} 

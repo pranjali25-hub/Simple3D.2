@@ -8,12 +8,17 @@ import { useStore } from './store/useStore';
 
 export default function App() {
   const [panel, setPanel] = useState(null);
+  const projectRevision = useStore(state => state.projectRevision);
+
+  useEffect(() => {
+    setPanel(null);
+  }, [projectRevision]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Ignore hotkeys if typing inside input / textarea / select elements
       const activeTag = e.target?.tagName?.toLowerCase();
-      if (e.defaultPrevented || ['input', 'textarea', 'select'].includes(activeTag)) {
+      if (e.defaultPrevented || e.target?.closest?.('dialog[open]') || ['input', 'textarea', 'select'].includes(activeTag)) {
         return;
       }
 

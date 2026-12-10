@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { withFilletRadius } from '../utils/boxFillet.js';
 import { roundMeasure } from '../utils/precision.js';
+import { DEFAULT_PRESENTATION_SETTINGS, DEFAULT_PROJECT_VIEW } from '../utils/projectFile.js';
 
 const recordHistory = (history, historyIndex, newObjects) => {
   const newHistory = history.slice(0, historyIndex + 1);
@@ -12,22 +13,8 @@ const recordHistory = (history, historyIndex, newObjects) => {
   };
 };
 
-export const useStore = create((set, get) => ({
-  presentationSettings: {
-    bgGradientTop: "#f8fafc",
-    bgGradientBottom: "#e2e8f0",
-    showGrid: true,
-    autoRotate: false,
-    pathTracing: false,
-    exposure: 1.0,
-    contrast: 1.0,
-    saturation: 1.0,
-    studioRig: {
-      keyLightIntensity: 6,
-      edgeLightIntensity: 3,
-      fillLightIntensity: 1,
-    }
-  },
+export const useStore = create(set => ({
+  presentationSettings: DEFAULT_PRESENTATION_SETTINGS,
   uiState: {
     selectedObjectIds: [],
     activeTool: "translate" 
@@ -38,6 +25,9 @@ export const useStore = create((set, get) => ({
   transformPreview: null,
   filletSelection: null,
   filletPreview: null,
+  projectRevision: 0,
+  importedProjectView: null,
+  readProjectView: () => DEFAULT_PROJECT_VIEW,
   history: [{}],
   historyIndex: 0,
   clipboard: [],
@@ -45,6 +35,22 @@ export const useStore = create((set, get) => ({
 
   // Actions
   triggerCaptureRender: () => set((state) => ({ captureRenderTrigger: state.captureRenderTrigger + 1 })),
+  setProjectViewReader: readProjectView => set({ readProjectView }),
+  loadProject: ({ objects, presentationSettings, view }) => set(state => ({
+    objects,
+    presentationSettings,
+    importedProjectView: view,
+    projectRevision: state.projectRevision + 1,
+    history: [objects],
+    historyIndex: 0,
+    clipboard: [],
+    selectedBounds: null,
+    contextAnchor: null,
+    transformPreview: null,
+    filletSelection: null,
+    filletPreview: null,
+    uiState: { activeTool: 'translate', selectedObjectIds: [] },
+  })),
 
   addObject: (obj) => set((state) => {
     // Migrate old objects missing materialParams

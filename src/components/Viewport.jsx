@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import Scene from '../canvas/Scene';
 import { useStore } from '../store/useStore';
+import { DEFAULT_PROJECT_VIEW } from '../utils/projectFile';
 
 export default function Viewport() {
   return (
@@ -18,7 +19,7 @@ export default function Viewport() {
           outputColorSpace: THREE.SRGBColorSpace,
           powerPreference: 'high-performance',
         }}
-        camera={{ position: [3, 3, 5], fov: 35 }}
+        camera={{ position: DEFAULT_PROJECT_VIEW.position, fov: 35 }}
         onPointerMissed={() => useStore.getState().selectObject(null)}
       >
         <Scene />

@@ -105,6 +105,52 @@ html, body, #root {
 .editor-capture { border-color: var(--border); color: var(--text); }
 
 .editor-add { position: relative; }
+.editor-project { position: relative; }
+.editor-project-button { border-color: var(--border); }
+.editor-project-menu, .editor-project-notice {
+  position: absolute;
+  top: calc(100% + 11px);
+  left: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.editor-project-menu { display: grid; width: 164px; gap: 2px; z-index: 1; }
+.editor-project-menu .editor-button { justify-content: flex-start; }
+.editor-project-notice { display: flex; align-items: center; width: max-content; max-width: min(285px, calc(100vw - 64px)); }
+.editor-project-notice span { padding: 3px 5px; color: var(--text); overflow-wrap: anywhere; }
+.editor-project-notice [role="alert"] { color: #fecaca; }
+.editor-project-notice .editor-button { flex: none; }
+.editor-project-dialog {
+  width: min(380px, calc(100vw - 28px));
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.editor-project-dialog::backdrop { background: #0e182273; }
+.editor-project-dialog h2 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+.editor-project-dialog p { margin: 0 0 18px; color: var(--muted); overflow-wrap: anywhere; }
+.editor-save-name { display: block; margin-top: 16px; font-weight: 600; }
+.editor-save-filename {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 5px 0 10px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.editor-save-filename:focus-within { border-color: var(--accent); }
+.editor-save-filename input { flex: 1; width: 0; min-width: 0; background: transparent; outline: none; }
+.editor-save-filename span { color: var(--muted); }
+.editor-project-dialog .editor-save-error { color: #fecaca; }
+.editor-save-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+
 .editor-shape-menu {
   position: absolute;
   top: calc(100% + 12px);
@@ -205,9 +251,10 @@ html, body, #root {
   .editor-toolbar-end > .editor-button span { display: none; }
   .editor-toolbar-end > .editor-button { width: 31px; padding: 4px; }
   .editor-brand { padding-right: 5px; }
+  .editor-project-button span, .editor-project-button svg:last-child { display: none; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 800px) {
   .editor-toolbar { flex-wrap: wrap; }
   .editor-tool-group { order: 5; width: 100%; justify-content: center; }
   .editor-tool-group .editor-button { flex: 1; }
@@ -222,4 +269,8 @@ html, body, #root {
   .editor-brand { padding-right: 0; }
   .editor-add-button { padding-inline: 6px; }
   .editor-shape-menu { left: -28px; }
+}
+
+@media (max-width: 360px) {
+  .editor-brand { display: none; }
 }

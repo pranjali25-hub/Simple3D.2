@@ -3,6 +3,7 @@ import { Box, Camera, Clipboard, Redo2, SlidersHorizontal, Sun, Undo2 } from 'lu
 import { useStore } from '../store/useStore';
 import { captureCanvas } from '../utils/exporter';
 import RightToolbox from './RightToolbox';
+import ProjectMenu from './ProjectMenu';
 
 export default function TopBar({ panel, onPanelChange }) {
   const canUndo = useStore(state => state.historyIndex > 0);
@@ -18,6 +19,7 @@ export default function TopBar({ panel, onPanelChange }) {
         <span className="editor-logo"><Box size={19} strokeWidth={1.8} /></span>
         <h1>Simple 3D</h1>
       </div>
+      <ProjectMenu />
       <RightToolbox />
       <div className="editor-toolbar-end">
         <div className="editor-history" aria-label="History and clipboard">
