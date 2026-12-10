@@ -10,6 +10,7 @@ import CSGMesh from './CSGMesh';
 import FilletHandles from './FilletHandles';
 import PathTracerOverlay from './PathTracerOverlay';
 import { DEFAULT_PROJECT_VIEW } from '../utils/projectFile';
+import { exportSceneStl } from '../utils/exportStl';
 
 // Initialize RectAreaLight uniforms for accurate rectangular specular highlights
 RectAreaLightUniformsLib.init();
@@ -122,6 +123,16 @@ export default function Scene() {
   const { studioRig, exposure, contrast, saturation, bgGradientTop, bgGradientBottom } = presentationSettings;
 
   const camera = useThree(state => state.camera);
+  const scene = useThree(state => state.scene);
+
+  useLayoutEffect(() => {
+    const exportStl = () => exportSceneStl(scene);
+    const store = useStore.getState();
+    store.setSceneStlExporter(exportStl);
+    return () => {
+      if (useStore.getState().exportSceneStl === exportStl) store.setSceneStlExporter(null);
+    };
+  }, [scene]);
 
   useLayoutEffect(() => {
     const controls = orbitControlsRef.current;

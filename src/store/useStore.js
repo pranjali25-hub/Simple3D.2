@@ -29,6 +29,7 @@ export const useStore = create(set => ({
   projectRevision: 0,
   importedProjectView: null,
   readProjectView: () => DEFAULT_PROJECT_VIEW,
+  exportSceneStl: null,
   history: [{}],
   historyIndex: 0,
   clipboard: [],
@@ -37,6 +38,7 @@ export const useStore = create(set => ({
   // Actions
   triggerCaptureRender: () => set((state) => ({ captureRenderTrigger: state.captureRenderTrigger + 1 })),
   setProjectViewReader: readProjectView => set({ readProjectView }),
+  setSceneStlExporter: exportSceneStl => set({ exportSceneStl }),
   loadProject: ({ objects, presentationSettings, view }) => set(state => ({
     objects,
     presentationSettings,

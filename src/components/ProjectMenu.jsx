@@ -4,7 +4,7 @@ import { useStore } from '../store/useStore';
 import {
   decodeProject, DEFAULT_PRESENTATION_SETTINGS, DEFAULT_PROJECT_VIEW, encodeProject, MAX_PROJECT_BYTES,
 } from '../utils/projectFile';
-import { PROJECT_FILE_EXTENSION, PROJECT_FILE_TYPE, projectBaseName, projectSaveFilename, saveProjectToLocation } from '../utils/saveProject';
+import { PROJECT_SAVE_FORMAT, STL_SAVE_FORMAT, projectBaseName, saveFilename, saveFileToLocation } from '../utils/saveProject';
 
 function hasSceneToReplace(state) {
   const view = state.readProjectView();
@@ -28,7 +28,7 @@ export default function ProjectMenu() {
   const [filename, setFilename] = useState('Simple 3D');
   const [draftName, setDraftName] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveFormat, setSaveFormat] = useState(null);
   const [saving, setSaving] = useState(false);
   const canChooseLocation = typeof window.showSaveFilePicker === 'function';
 
@@ -46,32 +46,33 @@ export default function ProjectMenu() {
   }, [pending]);
 
   useLayoutEffect(() => {
-    if (!saveOpen) return;
+    if (!saveFormat) return;
     saveDialog.current.showModal();
     nameInput.current.focus();
     nameInput.current.select();
-  }, [saveOpen]);
+  }, [saveFormat]);
 
-  const showSaveDialog = () => {
+  const showSaveDialog = format => {
     setExpanded(false);
     setNotice(null);
     setSaveError('');
     setDraftName(filename);
-    setSaveOpen(true);
+    setSaveFormat(format);
   };
 
   const closeSaveDialog = () => {
     saveDialog.current.close();
-    setSaveOpen(false);
+    setSaveFormat(null);
     trigger.current?.focus();
   };
 
+  const isStl = saveFormat === STL_SAVE_FORMAT;
   const save = async chooseLocation => {
     if (saving) return;
     setSaveError('');
     let suggestedName;
     try {
-      suggestedName = projectSaveFilename(draftName);
+      suggestedName = saveFilename(draftName, saveFormat);
     } catch (error) {
       setSaveError(error.message);
       nameInput.current.focus();
@@ -83,11 +84,12 @@ export default function ProjectMenu() {
     setSaving(true);
     try {
       const store = useStore.getState();
-      const json = encodeProject({ ...store, view: store.readProjectView() });
-      const blob = new Blob([json], { type: PROJECT_FILE_TYPE });
+      if (isStl && !store.exportSceneStl) throw new Error('Wait for the model to load before exporting STL.');
+      const data = isStl ? store.exportSceneStl() : encodeProject({ ...store, view: store.readProjectView() });
+      const blob = new Blob([data], { type: saveFormat.type });
       let savedName = suggestedName;
       if (chooseLocation) {
-        savedName = await saveProjectToLocation(options => window.showSaveFilePicker(options), suggestedName, blob);
+        savedName = await saveFileToLocation(options => window.showSaveFilePicker(options), suggestedName, blob, saveFormat);
         if (savedName === null) return;
       } else {
         url = URL.createObjectURL(blob);
@@ -97,11 +99,11 @@ export default function ProjectMenu() {
         document.body.append(link);
         link.click();
       }
-      setFilename(projectBaseName(savedName));
+      if (!isStl) setFilename(projectBaseName(savedName));
       setNotice({ message: chooseLocation ? 'Saved ' + savedName + '.' : 'Download started for ' + savedName + '.' });
       closeSaveDialog();
     } catch (error) {
-      setSaveError(error.message || 'The project could not be saved.');
+      setSaveError(error.message || (isStl ? 'The STL could not be exported.' : 'The project could not be saved.'));
     } finally {
       link?.remove();
       if (url) window.setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -158,7 +160,7 @@ export default function ProjectMenu() {
       </button>
       {expanded && (
         <div className="editor-project-menu" aria-label="Project actions">
-          <button className="editor-button" type="button" onClick={showSaveDialog} disabled={busy}>
+          <button className="editor-button" type="button" onClick={() => showSaveDialog(PROJECT_SAVE_FORMAT)} disabled={busy}>
             <Download size={16} /> Save project
           </button>
           <button className="editor-button" type="button" disabled={busy} onClick={() => {
@@ -167,9 +169,12 @@ export default function ProjectMenu() {
           }}>
             <FolderOpen size={16} /> Open project
           </button>
+          <button className="editor-button" type="button" onClick={() => showSaveDialog(STL_SAVE_FORMAT)} disabled={busy}>
+            <Download size={16} /> Export STL
+          </button>
         </div>
       )}
-      <input ref={fileInput} type="file" accept={PROJECT_FILE_EXTENSION + ',.json,' + PROJECT_FILE_TYPE}
+      <input ref={fileInput} type="file" accept={PROJECT_SAVE_FORMAT.extension + ',.json,' + PROJECT_SAVE_FORMAT.type}
         aria-label="Project file" hidden onChange={read} />
       {notice && (
         <div className="editor-project-notice">
@@ -179,7 +184,7 @@ export default function ProjectMenu() {
       )}
       <dialog className="editor-project-dialog" ref={saveDialog} aria-labelledby="save-project-title"
         onCancel={event => { event.preventDefault(); if (!saving) closeSaveDialog(); }}>
-        <h2 id="save-project-title">Save project as</h2>
+        <h2 id="save-project-title">{isStl ? 'Export STL' : 'Save project as'}</h2>
         <label className="editor-save-name" htmlFor="project-save-name">File name</label>
         <div className="editor-save-filename">
           <input id="project-save-name" ref={nameInput} type="text" value={draftName} disabled={saving}
@@ -187,8 +192,9 @@ export default function ProjectMenu() {
               setDraftName(event.target.value);
               setSaveError('');
             }} />
-          <span id="project-save-extension">{PROJECT_FILE_EXTENSION}</span>
+          <span id="project-save-extension">{saveFormat?.extension ?? PROJECT_SAVE_FORMAT.extension}</span>
         </div>
+        {isStl && <p>Exports the solid meshes in your scene, including grouped cuts. STL carries no units and uses Z as up.</p>}
         <p>{canChooseLocation
           ? 'Choose a folder or download using your browser settings.'
           : 'Downloads use your browser settings. Enable “Ask where to save” there to choose a folder.'}</p>
