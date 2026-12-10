@@ -1,7 +1,8 @@
 import { BOX_EDGES } from './boxFillet.js';
 
 const FORMAT = 'simple3d-project';
-const VERSION = 1;
+const BASE_VERSION = 1;
+const GEOMETRY_TRANSFORM_VERSION = 2;
 const MAX_GROUP_DEPTH = 64;
 export const MAX_PROJECT_BYTES = 16 * 1024 * 1024;
 export const DEFAULT_PROJECT_VIEW = { position: [3, 3, 5], target: [0, 0, 0], zoom: 1 };
@@ -61,6 +62,15 @@ function color(value, path) {
 function vector(value, path) {
   if (!Array.isArray(value) || value.length !== 3) invalid(path);
   return value.map((axis, index) => number(axis, `${path}[${index}]`));
+}
+
+function geometryTransform(value, path) {
+  if (!Array.isArray(value) || value.length !== 3) invalid(path);
+  return value.map((column, axis) => vector(column, path + '[' + axis + ']'));
+}
+
+function hasGeometryTransform(objects) {
+  return objects.some(object => object.geometryTransform || (object.children && hasGeometryTransform(object.children)));
 }
 
 function numbers(object, path, fields) {
@@ -138,6 +148,7 @@ function readObjects(values, path, depth = 0) {
     };
     if (source.materialParams !== undefined) object.materialParams = readMaterial(source.materialParams, `${at}.material`);
     if (source.materialMode !== undefined) object.materialMode = text(source.materialMode, `${at}.materialMode`);
+    if (source.geometryTransform !== undefined) object.geometryTransform = geometryTransform(source.geometryTransform, at + '.geometryTransform');
     if (source.type === 'primitive') {
       object.primitiveType = text(source.primitiveType, `${at}.primitiveType`);
       object.parameters = readParameters(object.primitiveType, source.parameters, `${at}.parameters`);
@@ -153,9 +164,10 @@ function readObjects(values, path, depth = 0) {
 }
 
 export function encodeProject({ objects, presentationSettings, view }) {
+  const model = readObjects(Object.values(objects), 'objects');
   const document = {
-    format: FORMAT, version: VERSION,
-    objects: readObjects(Object.values(objects), 'objects'),
+    format: FORMAT, version: hasGeometryTransform(model) ? GEOMETRY_TRANSFORM_VERSION : BASE_VERSION,
+    objects: model,
     presentationSettings: readPresentation(presentationSettings),
     view: readView(view),
   };
@@ -173,8 +185,11 @@ export function decodeProject(json) {
   }
   const document = record(value, 'project');
   if (document.format !== FORMAT) throw new Error('This file is not a Simple 3D project.');
-  if (document.version !== VERSION) throw new Error('This version of Simple 3D cannot open that project file.');
+  if (document.version !== BASE_VERSION && document.version !== GEOMETRY_TRANSFORM_VERSION) {
+    throw new Error('This version of Simple 3D cannot open that project file.');
+  }
   const objects = readObjects(document.objects, 'objects');
+  if (document.version === BASE_VERSION && hasGeometryTransform(objects)) invalid('project version');
   return {
     objects: Object.fromEntries(objects.map(object => [object.id, object])),
     presentationSettings: readPresentation(document.presentationSettings),

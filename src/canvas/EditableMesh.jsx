@@ -1,9 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Html, Line, TransformControls } from '@react-three/drei';
 import { Box3, MathUtils, Vector3 } from 'three';
 import { useThree } from '@react-three/fiber';
 import { useStore } from '../store/useStore';
 import { formatMeasure, MODEL_STEP, roundMeasure } from '../utils/precision';
+import { localGeometryMatrix } from '../utils/objectTransform';
 
 const axes = ['X', 'Y', 'Z'];
 const axisColors = ['#f87171', '#4ade80', '#60a5fa'];
@@ -75,12 +76,15 @@ export default function EditableMesh({ object, geometryVersion, children }) {
   const bounds = useStore(state => state.selectedBounds?.id === object.id ? state.selectedBounds : null);
   const preview = useStore(state => state.transformPreview?.id === object.id ? state.transformPreview : null);
   const { position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1] } = preview ?? object;
+  const geometryMatrix = useMemo(() => object.geometryTransform ? localGeometryMatrix(object.geometryTransform) : null,
+    [object.geometryTransform]);
 
   useLayoutEffect(() => {
     if (!isPrimary || !mesh) return;
     const box = new Box3();
     const point = new Vector3();
-    for (const child of mesh.children) {
+    const geometryRoot = geometryMatrix ? mesh.children[0] : mesh;
+    for (const child of geometryRoot.children) {
       const geometry = child.geometry;
       const vertices = geometry?.getAttribute('position');
       if (!vertices) continue;
@@ -89,6 +93,7 @@ export default function EditableMesh({ object, geometryVersion, children }) {
       const end = Math.min(start + count, indices?.count ?? vertices.count);
       for (let i = start; i < end; i += 1) {
         point.fromBufferAttribute(vertices, indices ? indices.getX(i) : i);
+        if (geometryMatrix) point.applyMatrix4(geometryMatrix);
         box.expandByPoint(point);
       }
     }
@@ -101,7 +106,7 @@ export default function EditableMesh({ object, geometryVersion, children }) {
     return () => {
       if (useStore.getState().selectedBounds?.id === object.id) store.setSelectedBounds(null);
     };
-  }, [geometryVersion, isPrimary, mesh, object.id]);
+  }, [geometryMatrix, geometryVersion, isPrimary, mesh, object.id]);
 
   useEffect(() => {
     if (!isPrimary) return;
@@ -158,7 +163,9 @@ export default function EditableMesh({ object, geometryVersion, children }) {
         event.stopPropagation();
         useStore.getState().selectObject(object.id, event.shiftKey, { x: event.clientX, y: event.clientY });
       }}>
-        {children}
+        {geometryMatrix ? (
+          <group matrix={geometryMatrix} matrixAutoUpdate={false} matrixWorldNeedsUpdate>{children}</group>
+        ) : children}
       </group>
       {isPrimary && mesh && mode !== 'fillet' && (
         <TransformControls ref={controls} object={mesh} mode={mode} size={0.8} rotationSnap={MathUtils.degToRad(MODEL_STEP)}

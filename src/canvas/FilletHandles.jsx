@@ -5,6 +5,7 @@ import { Raycaster, Vector2, Vector3 } from 'three';
 import { useStore } from '../store/useStore';
 import { BOX_CORNERS, BOX_EDGES, getBoxDimensions, getEdgeRadii, getFeatureRadius, getMaximumFillet } from '../utils/boxFillet';
 import { formatMeasure, roundMeasure } from '../utils/precision';
+import { localGeometryMatrix, objectMatrix } from '../utils/objectTransform';
 
 const PICK_DISTANCE = 12;
 const guideCache = new WeakMap();
@@ -58,9 +59,12 @@ function pickFeature(event, canvas, camera, scene) {
     const object = objects[model.userData.editorId];
     if (object?.primitiveType !== 'box' || getMaximumFillet(object.parameters) === 0) continue;
     model.updateWorldMatrix(true, true);
+    const matrix = object.geometryTransform
+      ? model.matrixWorld.clone().multiply(localGeometryMatrix(object.geometryTransform))
+      : model.matrixWorld;
     const guides = guideCache.get(object.parameters) ?? buildGuides(object.parameters);
     for (const { feature, points, isCorner } of guides) {
-      const world = points.map(point => new Vector3(...point).applyMatrix4(model.matrixWorld));
+      const world = points.map(point => new Vector3(...point).applyMatrix4(matrix));
       const projected = world.map(point => point.clone().project(camera));
       if (projected.some(point => point.z < -1 || point.z > 1)) continue;
       const start = toScreen(projected[0]);
@@ -224,7 +228,7 @@ export default function FilletHandles() {
   const selected = selection?.objectId === target.objectId && selection.feature.id === target.feature.id;
 
   return (
-    <group position={object.position} rotation={object.rotation} scale={object.scale}>
+    <group matrix={objectMatrix(object)} matrixAutoUpdate={false} matrixWorldNeedsUpdate>
       <FilletHighlight guide={guide} radius={getFeatureRadius(parameters, target.feature)} selected={selected} />
     </group>
   );

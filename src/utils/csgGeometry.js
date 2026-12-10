@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Evaluator, Brush, SUBTRACTION, ADDITION } from 'three-bvh-csg';
 import { createBoxGeometry } from './geometryBuilder.js';
+import { objectMatrix } from './objectTransform.js';
 
 function createGeometryForChild(child) {
   if (child.type === 'csg' && child.children) {
@@ -53,10 +54,9 @@ export function evaluateCSGGeometry(children) {
       if (!geo || geo.drawRange.count === 0) return null;
       const brush = new Brush(geo);
 
-      brush.position.set(...(child.position || [0, 0, 0]));
-      brush.rotation.set(...(child.rotation || [0, 0, 0]));
-      brush.scale.set(...(child.scale || [1, 1, 1]));
-      brush.updateMatrixWorld();
+      brush.matrixAutoUpdate = false;
+      brush.matrix.copy(objectMatrix(child));
+      brush.updateMatrixWorld(true);
 
       return {
         brush,

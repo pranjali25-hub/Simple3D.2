@@ -98,7 +98,7 @@ test('invalid files are rejected without applying any scene changes', () => {
   const data = JSON.parse(encodeProject(project));
   const changes = [
     payload => { payload.format = 'other-format'; },
-    payload => { payload.version = 2; },
+    payload => { payload.version = 99; },
     payload => { payload.objects.push(payload.objects[0]); },
     payload => { payload.objects[0].id = '__proto__'; },
     payload => { payload.objects[0].children.pop(); },

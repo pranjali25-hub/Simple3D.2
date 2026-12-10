@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { withFilletRadius } from '../utils/boxFillet.js';
 import { roundMeasure } from '../utils/precision.js';
 import { DEFAULT_PRESENTATION_SETTINGS, DEFAULT_PROJECT_VIEW } from '../utils/projectFile.js';
+import { inheritGroupTransform } from '../utils/objectTransform.js';
 
 const recordHistory = (history, historyIndex, newObjects) => {
   const newHistory = history.slice(0, historyIndex + 1);
@@ -385,7 +386,7 @@ export const useStore = create(set => ({
     csgObj.children.forEach(child => {
       const newId = `${child.primitiveType || 'shape'}-${Math.random().toString(36).substr(2, 9)}`;
       const restoredObj = {
-        ...child,
+        ...inheritGroupTransform(csgObj, child),
         id: newId
       };
       newObjects[newId] = restoredObj;
