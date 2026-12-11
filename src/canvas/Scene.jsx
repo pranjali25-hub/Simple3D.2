@@ -8,6 +8,7 @@ import { useStore } from '../store/useStore';
 import PrimitiveMesh from './PrimitiveMesh';
 import CSGMesh from './CSGMesh';
 import FilletHandles from './FilletHandles';
+import AlignmentGuides from './AlignmentGuides';
 import PathTracerOverlay from './PathTracerOverlay';
 import { DEFAULT_PROJECT_VIEW } from '../utils/projectFile';
 import { exportSceneStl } from '../utils/exportStl';
@@ -115,6 +116,7 @@ function BackgroundGradient({ topColor, bottomColor }) {
 
 export default function Scene() {
   const objects = useStore((state) => state.objects);
+  const aligning = useStore(state => state.uiState.activeTool === 'align');
   const presentationSettings = useStore((state) => state.presentationSettings);
   const projectRevision = useStore(state => state.projectRevision);
   const importedView = useStore(state => state.importedProjectView);
@@ -268,6 +270,7 @@ export default function Scene() {
         return null;
       })}
       <FilletHandles />
+      {aligning && <AlignmentGuides objects={objects} ids={selectedObjectIds} />}
 
       <OrbitControls 
         key={projectRevision}

@@ -4,11 +4,15 @@ import TopBar from './components/TopBar';
 import LeftPropertiesPanel from './components/LeftPropertiesPanel';
 import BottomBar from './components/BottomBar';
 import ContextInspector from './components/ContextInspector';
+import AlignmentPanel from './components/AlignmentPanel';
 import { useStore } from './store/useStore';
 
 export default function App() {
   const [panel, setPanel] = useState(null);
   const projectRevision = useStore(state => state.projectRevision);
+  const aligning = useStore(state => state.uiState.activeTool === 'align');
+  const selection = useStore(state => state.uiState.selectedObjectIds);
+  useEffect(() => { if (aligning) setPanel(null); }, [aligning]);
 
   useEffect(() => {
     setPanel(null);
@@ -23,6 +27,7 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
+        if (useStore.getState().uiState.activeTool === 'align') useStore.getState().setActiveTool('translate');
         setPanel(null);
         useStore.getState().closeContext();
         return;
@@ -88,8 +93,12 @@ export default function App() {
   return (
     <main className="editor-shell">
       <div className="editor-viewport"><Viewport /></div>
-      <TopBar panel={panel} onPanelChange={setPanel} />
-      {!panel && <ContextInspector onAdvanced={() => setPanel('advanced')} />}
+      <TopBar panel={panel} onPanelChange={next => {
+        if (aligning) useStore.getState().setActiveTool('translate');
+        setPanel(next);
+      }} />
+      {aligning ? <AlignmentPanel ids={selection} /> :
+        !panel && <ContextInspector onAdvanced={() => setPanel('advanced')} />}
       {panel && <LeftPropertiesPanel panel={panel} onClose={() => setPanel(null)} />}
       <BottomBar />
     </main>

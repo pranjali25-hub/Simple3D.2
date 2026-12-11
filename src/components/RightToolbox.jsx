@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, ChevronDown, Circle, Cylinder, Gem, LifeBuoy, Maximize, Move, Plus, Radius, RotateCw, Triangle } from 'lucide-react';
+import { Box, ChevronDown, Circle, Cylinder, Gem, LifeBuoy, Maximize, Move, Plus, Radius, RotateCw, Ruler, Triangle } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { roundMeasure } from '../utils/precision';
 
@@ -8,6 +8,7 @@ const tools = [
   ['rotate', 'Rotate', RotateCw],
   ['scale', 'Scale', Maximize],
   ['fillet', 'Fillet', Radius],
+  ['align', 'Align', Ruler],
 ];
 
 const shapes = [
@@ -52,8 +53,8 @@ export default function RightToolbox() {
       id, type: 'primitive', primitiveType, name, booleanMode: 'solid',
       position: [offset, 0, offset], rotation: [0, 0, 0], scale: [1, 1, 1], parameters: { ...parameters },
     });
-    store.selectObject(id);
-    store.openContext();
+    store.selectObject(id, activeTool === 'align');
+    if (activeTool !== 'align') store.openContext();
     setExpanded(false);
   };
 

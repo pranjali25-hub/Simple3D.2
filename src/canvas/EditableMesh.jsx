@@ -5,6 +5,7 @@ import { useThree } from '@react-three/fiber';
 import { useStore } from '../store/useStore';
 import { formatMeasure, MODEL_STEP, roundMeasure } from '../utils/precision';
 import { localGeometryMatrix } from '../utils/objectTransform';
+import { pickedPlane } from '../utils/alignment';
 
 const axes = ['X', 'Y', 'Z'];
 const axisColors = ['#f87171', '#4ade80', '#60a5fa'];
@@ -161,13 +162,20 @@ export default function EditableMesh({ object, geometryVersion, children }) {
       <group ref={setMesh} position={position} rotation={rotation} scale={scale}
         userData={{ editorId: object.id, booleanMode: object.booleanMode }} onClick={event => {
         event.stopPropagation();
+        if (mode === 'align') {
+          if (event.delta > 4) return;
+          const store = useStore.getState();
+          if (store.pickAlignmentFace) store.pickAlignmentFace(object.id, pickedPlane(event));
+          else store.selectObject(object.id, true);
+          return;
+        }
         useStore.getState().selectObject(object.id, event.shiftKey, { x: event.clientX, y: event.clientY });
       }}>
         {geometryMatrix ? (
           <group matrix={geometryMatrix} matrixAutoUpdate={false} matrixWorldNeedsUpdate>{children}</group>
         ) : children}
       </group>
-      {isPrimary && mesh && mode !== 'fillet' && (
+      {isPrimary && mesh && mode !== 'fillet' && mode !== 'align' && (
         <TransformControls ref={controls} object={mesh} mode={mode} size={0.8} rotationSnap={MathUtils.degToRad(MODEL_STEP)}
           onMouseDown={startDrag} onObjectChange={previewDrag} onMouseUp={finishDrag} />
       )}

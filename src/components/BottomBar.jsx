@@ -8,7 +8,8 @@ export default function BottomBar() {
   const mode = useStore(state => state.uiState.activeTool);
   const showGrid = useStore(state => state.presentationSettings.showGrid);
   const orbit = useStore(state => state.presentationSettings.autoRotate);
-  const hint = mode !== 'fillet' && selected === 0 ? 'Click an object to select it · Drag the canvas to orbit' : {
+  const hint = !['fillet', 'align'].includes(mode) && selected === 0 ? 'Click an object to select it · Drag the canvas to orbit' : {
+    align: 'Click parts to select several · No Shift needed · Esc to finish',
     translate: 'Drag an axis to move · Shift-click to add to selection',
     rotate: 'Drag a ring to rotate · Shift-click to add to selection',
     scale: 'Drag an axis handle to resize · Type a size for an exact fit',

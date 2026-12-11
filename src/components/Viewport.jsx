@@ -20,7 +20,10 @@ export default function Viewport() {
           powerPreference: 'high-performance',
         }}
         camera={{ position: DEFAULT_PROJECT_VIEW.position, fov: 35 }}
-        onPointerMissed={() => useStore.getState().selectObject(null)}
+        onPointerMissed={() => {
+          const store = useStore.getState();
+          if (store.uiState.activeTool !== 'align') store.selectObject(null);
+        }}
       >
         <Scene />
       </Canvas>

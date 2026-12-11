@@ -22,6 +22,9 @@ export const useStore = create(set => ({
   },
   objects: {},
   selectedBounds: null,
+  alignmentBounds: null,
+  alignmentGuide: null,
+  pickAlignmentFace: null,
   contextAnchor: null,
   transformPreview: null,
   filletSelection: null,
@@ -93,6 +96,19 @@ export const useStore = create(set => ({
   }),
 
   setSelectedBounds: (bounds) => set({ selectedBounds: bounds }),
+  applyAlignment: moves => set(state => {
+    const objects = { ...state.objects };
+    let changed = false;
+    for (const { id, delta } of moves) {
+      if (!objects[id] || !state.uiState.selectedObjectIds.includes(id) || !delta) return state;
+      const position = objects[id].position.map((v, i) => v + delta.getComponent(i));
+      if (!position.every(v => Number.isFinite(Math.fround(v)))) return state;
+      if (delta.length() < 1e-9) continue;
+      objects[id] = { ...objects[id], position };
+      changed = true;
+    }
+    return changed ? { objects, ...recordHistory(state.history, state.historyIndex, objects) } : state;
+  }),
   setTransformPreview: (preview) => set({ transformPreview: preview }),
   openContext: (anchor = { x: window.innerWidth * 0.64, y: window.innerHeight * 0.38 }) => set({ contextAnchor: anchor }),
   closeContext: () => set({ contextAnchor: null }),
@@ -200,7 +216,7 @@ export const useStore = create(set => ({
   }),
 
   setActiveTool: (tool) => set((state) => ({
-    contextAnchor: tool === 'fillet' ? null : state.contextAnchor,
+    contextAnchor: ['fillet', 'align'].includes(tool) ? null : state.contextAnchor,
     uiState: {
       ...state.uiState,
       activeTool: tool
