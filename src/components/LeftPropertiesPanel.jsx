@@ -2,7 +2,6 @@ import React from 'react';
 import { SlidersHorizontal, Sun, X } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { formatMeasure, MODEL_STEP } from '../utils/precision';
-import { getBoxDimensions } from '../utils/boxFillet';
 import { BooleanModeButtons, GroupButton } from './ContextInspector';
 import FilletPanel from './FilletPanel';
 import TransformFields, { MeasureField } from './TransformFields';
@@ -15,11 +14,10 @@ const materials = [
   ['ior', 'Index of refraction', 1, 2.33],
 ];
 const radius = ['radius', 'Radius', 0.1, 5];
-const height = ['height', 'Height', 0.1, 5];
 const shapeParameters = {
   sphere: [radius],
-  cylinder: [['radiusTop', 'Top radius', 0, 3], ['radiusBottom', 'Bottom radius', 0, 3], height],
-  cone: [radius, height],
+  cylinder: [['radiusTop', 'Top radius', 0, 3], ['radiusBottom', 'Bottom radius', 0, 3]],
+  cone: [radius],
   torus: [radius, ['tube', 'Tube thickness', 0.05, 2]],
   icosahedron: [radius, ['detail', 'Subdivisions', 0, 5, 1]],
 };
@@ -77,12 +75,7 @@ function AdvancedObject({ object }) {
   const store = useStore.getState();
   const { parameters, materialParams, primitiveType } = object;
   const isBox = primitiveType === 'box';
-  const fields = isBox
-    ? getBoxDimensions(parameters).map((value, axis) => {
-      const key = ['width', 'height', 'depth'][axis];
-      return [key, 'Base ' + key, MODEL_STEP, undefined, MODEL_STEP, value];
-    })
-    : (shapeParameters[primitiveType] ?? []).map(([key, label, min, max, step = MODEL_STEP]) =>
+  const fields = (shapeParameters[primitiveType] ?? []).map(([key, label, min, max, step = MODEL_STEP]) =>
       [key, label, min, max, step, parameters[key]]);
   const updateMaterial = (key, value) => {
     const latest = useStore.getState().objects[object.id];

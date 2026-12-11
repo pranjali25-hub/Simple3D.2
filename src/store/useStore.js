@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { withFilletRadius } from '../utils/boxFillet.js';
+import { resizeBox, withFilletRadius } from '../utils/boxFillet.js';
 import { roundMeasure } from '../utils/precision.js';
 import { DEFAULT_PRESENTATION_SETTINGS, DEFAULT_PROJECT_VIEW } from '../utils/projectFile.js';
 import { inheritGroupTransform } from '../utils/objectTransform.js';
@@ -146,7 +146,8 @@ export const useStore = create(set => ({
       ...state.objects,
       [id]: {
         ...state.objects[id],
-        ...transform
+        ...transform,
+        ...resizeBox(object, transform.scale)
       }
     };
     const hist = recordHistory(state.history, state.historyIndex, newObjects);

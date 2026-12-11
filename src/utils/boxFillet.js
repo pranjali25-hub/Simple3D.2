@@ -27,6 +27,29 @@ export const ALL_EDGES = { id: 'all', label: 'All edges', edges: BOX_EDGES.map(e
 export const getBoxDimensions = ({ width, height, depth } = {}) =>
   [width, height, depth].map(size => Number.isFinite(size) && size > 0 ? size : 1.2);
 
+// Resize straight spans instead of stretching the blends. Retain existing scale
+// magnitudes so older models keep their original corner profiles.
+export function resizeBox(object, requestedScale) {
+  if (!requestedScale || object.primitiveType !== 'box' || object.geometryTransform) return null;
+  const dimensions = getBoxDimensions(object.parameters);
+  const parameters = { ...object.parameters };
+  const scale = [...requestedScale];
+  let resized = false;
+  dimensions.forEach((dimension, axis) => {
+    const previous = Math.abs(object.scale[axis]);
+    const next = Math.abs(requestedScale[axis]);
+    if (!previous || !next || previous === next) return;
+    const size = Math.max(MODEL_STEP, roundMeasure(dimension * next));
+    if (!Number.isFinite(size)) return;
+    const base = Math.max(MODEL_STEP, size / previous);
+    if (!Number.isFinite(base)) return;
+    parameters[['width','height','depth'][axis]] = base;
+    scale[axis] = Math.sign(requestedScale[axis]) * (base === MODEL_STEP ? size / base : previous);
+    resized = true;
+  });
+  return resized ? { parameters, scale } : null;
+}
+
 export const getMaximumFillet = parameters => {
   const half = Math.min(...getBoxDimensions(parameters)) / 2;
   // Keep a flat face between opposite blends at the largest selectable radius.

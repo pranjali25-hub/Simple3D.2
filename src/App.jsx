@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Viewport from './components/Viewport';
 import TopBar from './components/TopBar';
 import LeftPropertiesPanel from './components/LeftPropertiesPanel';
@@ -9,6 +9,7 @@ import { useStore } from './store/useStore';
 
 export default function App() {
   const [panel, setPanel] = useState(null);
+  const inspectorLocation = useRef(null);
   const projectRevision = useStore(state => state.projectRevision);
   const aligning = useStore(state => state.uiState.activeTool === 'align');
   const selection = useStore(state => state.uiState.selectedObjectIds);
@@ -98,7 +99,7 @@ export default function App() {
         setPanel(next);
       }} />
       {aligning ? <AlignmentPanel ids={selection} /> :
-        !panel && <ContextInspector onAdvanced={() => setPanel('advanced')} />}
+        !panel && <ContextInspector location={inspectorLocation} onAdvanced={() => setPanel('advanced')} />}
       {panel && <LeftPropertiesPanel panel={panel} onClose={() => setPanel(null)} />}
       <BottomBar />
     </main>

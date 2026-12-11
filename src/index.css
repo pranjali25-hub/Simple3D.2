@@ -186,6 +186,11 @@ html, body, #root {
 .editor-panel-header { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--border); }
 .editor-panel-header h2 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
 .editor-context-content { padding: 11px 12px; }
+.editor-context .editor-panel-header { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-left: 6px; }
+.inspector-grip { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; cursor: grab; touch-action: none; border-radius: 5px; }
+.inspector-grip > svg:first-child { color: var(--muted); }
+.inspector-grip:hover, .inspector-grip:focus-visible { background: #233442; color: var(--accent); }
+.inspector-grip:active { cursor: grabbing; }
 .editor-context-actions { display: flex; align-items: center; gap: 2px; padding: 5px 7px; border-top: 1px solid var(--border); }
 .editor-segment { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
 .editor-segment .editor-button { min-height: 25px; padding: 2px 7px; }

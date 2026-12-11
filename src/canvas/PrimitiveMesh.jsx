@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import EditableMesh from './EditableMesh';
 import { useStore } from '../store/useStore';
 import { createBoxGeometry } from '../utils/geometryBuilder';
+import { resizeBox } from '../utils/boxFillet';
 import { getProceduralTextures } from '../utils/textureGenerator';
 
 export default function PrimitiveMesh({ object }) {
@@ -13,7 +14,18 @@ export default function PrimitiveMesh({ object }) {
   const { primitiveType, materialParams } = object;
   const filletPreview = useStore(state => state.filletPreview?.objectId === object.id ? state.filletPreview : null);
   const parameters = filletPreview?.parameters ?? object.parameters;
-  const boxGeometry = useMemo(() => primitiveType === 'box' ? createBoxGeometry(parameters) : null, [primitiveType, parameters]);
+  const previewScale = useStore(state => state.uiState.activeTool === 'scale' &&
+    state.transformPreview?.id === object.id ? state.transformPreview.scale : null);
+  const resize = useMemo(() => resizeBox(object, previewScale), [object, previewScale]);
+  const boxGeometry = useMemo(() => {
+    if (primitiveType !== 'box') return null;
+    if (!resize) return createBoxGeometry(parameters);
+    // The gizmo controls the outer scale. Compensate inside so its drag math
+    // and size ruler keep the same starting bounds throughout the gesture.
+    const geometry = createBoxGeometry(resize.parameters);
+    geometry.scale(...resize.scale.map((value,i) => previewScale[i] ? value / previewScale[i] : 1));
+    return geometry;
+  }, [primitiveType, parameters, resize, previewScale]);
   useEffect(() => () => boxGeometry?.dispose(), [boxGeometry]);
 
   // Fallback if migrating old objects

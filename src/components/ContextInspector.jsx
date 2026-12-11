@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Box, Copy, CopyPlus, Layers, Radius, Scissors, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Box, Copy, CopyPlus, GripVertical, Layers, Radius, Scissors, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { inspectorPosition } from '../utils/inspectorPosition';
 import { useStore } from '../store/useStore';
 import FilletPanel from './FilletPanel';
 import TransformFields from './TransformFields';
@@ -30,41 +31,40 @@ export function GroupButton({ selection }) {
   );
 }
 
-export default function ContextInspector({ onAdvanced }) {
+export default function ContextInspector({ onAdvanced, location }) {
   const anchor = useStore(state => state.contextAnchor);
   const ids = useStore(state => state.uiState.selectedObjectIds);
   const objects = useStore(state => state.objects);
   const mode = useStore(state => state.uiState.activeTool);
   const fillet = useStore(state => state.filletSelection?.feature);
   const ref = useRef(null);
+  const drag = useRef(null);
   const [placement, setPlacement] = useState(null);
   const selection = ids.map(id => objects[id]).filter(Boolean);
   const object = selection.length === 1 ? selection[0] : null;
   const filletMode = mode === 'fillet' && object?.primitiveType === 'box';
 
+  const place = () => {
+    if (!anchor || !ref.current) return;
+    const top = (document.querySelector('.editor-toolbar')?.getBoundingClientRect().bottom ?? 50) + 10;
+    const bottom = (document.querySelector('.editor-status')?.getBoundingClientRect().top ?? innerHeight) - 10;
+    setPlacement(inspectorPosition(anchor, location.current, ref.current.getBoundingClientRect(), innerWidth, top, bottom));
+  };
+
+  const move = position => {
+    location.current = position;
+    place();
+  };
+
   useLayoutEffect(() => {
     const element = ref.current;
     if (!anchor || !element) return;
-    const place = () => {
-      const toolbar = document.querySelector('.editor-toolbar');
-      const footer = document.querySelector('.editor-status');
-      const margin = 12;
-      const top = (toolbar?.getBoundingClientRect().bottom ?? 50) + 10;
-      const bottom = (footer?.getBoundingClientRect().top ?? innerHeight) - 10;
-      const { width, height } = element.getBoundingClientRect();
-      const gap = 18;
-      const preferred = anchor.x < innerWidth / 2 ? anchor.x - width - gap : anchor.x + gap;
-      const alternate = anchor.x < innerWidth / 2 ? anchor.x + gap : anchor.x - width - gap;
-      const maxLeft = innerWidth - width - margin;
-      const left = preferred >= margin && preferred <= maxLeft ? preferred : Math.max(margin, Math.min(maxLeft, alternate));
-      const y = Math.max(top, Math.min(bottom - height, anchor.y - 14));
-      setPlacement({ left, top: y, maxHeight: Math.max(80, bottom - top) });
-    };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(element);
     window.addEventListener('resize', place);
     return () => {
+      drag.current = null;
       observer.disconnect();
       window.removeEventListener('resize', place);
     };
@@ -80,8 +80,35 @@ export default function ContextInspector({ onAdvanced }) {
   return (
     <aside className="editor-context" aria-label="Object properties" ref={ref} style={placement ?? { visibility: 'hidden' }}>
       <div className="editor-panel-header">
-        <Icon size={16} className="text-teal-300 shrink-0" />
-        <h2 title={title}>{title}</h2>
+        <h2>
+          <button type="button" className="inspector-grip" aria-label={'Move properties panel · '+title}
+            title="Drag to move · Double-click to reset · Arrow keys to nudge"
+            onPointerDown={e=>{
+              if (e.button !== 0 || !e.isPrimary) return;
+              const {left,top} = ref.current.getBoundingClientRect();
+              drag.current = { id:e.pointerId, x:e.clientX-left, y:e.clientY-top };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={e=>{
+              const start = drag.current;
+              if (start?.id !== e.pointerId) return;
+              move({left:e.clientX-start.x, top:e.clientY-start.y});
+            }}
+            onLostPointerCapture={()=>{ drag.current = null; }}
+            onDoubleClick={()=>move(null)}
+            onKeyDown={e=>{
+              if (e.key === 'Home') { e.preventDefault(); move(null); return; }
+              const offset = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+              if (!offset) return;
+              e.preventDefault();
+              const step = e.shiftKey ? 32 : 8;
+              move({left:placement.left+offset[0]*step, top:placement.top+offset[1]*step});
+            }}>
+            <GripVertical size={15} className="shrink-0" />
+            <Icon size={16} className="text-teal-300 shrink-0" />
+            <span className="truncate">{title}</span>
+          </button>
+        </h2>
         <button className="editor-button editor-icon-button" aria-label="Advanced properties" title="Advanced properties" onClick={onAdvanced}>
           <SlidersHorizontal size={15} />
         </button>
